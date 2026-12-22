@@ -32,7 +32,7 @@ async function scan() {
     box.replaceChildren(el('p', { className: 'muted', textContent: 'Looking…' }));
     const list = await hub.scan();
     if (!list.length) {
-        box.replaceChildren(el('p', { className: 'empty', textContent: 'No Collector file found. Install the addon, play, log out, then scan again. If the game is somewhere unusual, use Add folder.' }));
+        box.replaceChildren(el('p', { className: 'empty', textContent: 'No recorded data found. Play with the Companion or Collector addon on, log out, then scan again. If the game is somewhere unusual, use Add folder.' }));
         return;
     }
     box.replaceChildren(...list.map(card));
@@ -58,7 +58,7 @@ function card(f) {
         button.disabled = false;
     };
     return el('div', { className: 'card' },
-        el('div', { className: 'row' }, el('strong', { textContent: `${f.install} · ${f.account}` }), el('span', { className: 'muted small', textContent: `${size(f.size)} · saved ${when(f.modified)}` })),
+        el('div', { className: 'row' }, el('strong', { textContent: `${f.install} · ${f.account} · ${f.addon}` }), el('span', { className: 'muted small', textContent: `${size(f.size)} · saved ${when(f.modified)}` })),
         el('p', { className: f.error ? 'bad' : 'muted', textContent: facts }),
         el('div', { className: 'row' }, button, msg, el('span', { className: 'muted small', textContent: status })));
 }

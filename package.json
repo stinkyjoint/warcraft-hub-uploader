@@ -1,8 +1,8 @@
 {
   "name": "warcraft-hub-uploader",
   "productName": "Warcraft Hub Uploader",
-  "version": "1.1.0",
-  "description": "Finds the Warcraft Hub Collector file in your WTF folder and uploads it to Warcraft Hub.",
+  "version": "1.2.0",
+  "description": "Finds the game data recorded by the Warcraft Hub Companion or Collector addon and uploads it to Warcraft Hub.",
   "main": "src/main.js",
   "private": true,
   "scripts": {

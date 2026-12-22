@@ -5,15 +5,17 @@ const path = require('path');
 const crypto = require('crypto');
 const { findFiles, likelyRoots } = require('./lib/find');
 const { inspect, MAX_BYTES } = require('./lib/collector');
+const { extract } = require('./lib/companion');
 const { siteOrigin, ping, send } = require('./lib/upload');
 
+const MAX_COMPANION_BYTES = 100 * 1024 * 1024; // the whole save file; what is sent still has to fit the site's limit
 const DEFAULTS = { site: 'https://warcrafthub.com', roots: [], auto: false, token: null, uploaded: {}, history: [] };
 let settingsFile;
 let settings;
-let files = new Map(); // id -> { path, ... }; the window only ever sees ids, never asks for a path
+let files = new Map(); // id -> { file, addon }; the window only ever sees ids, never asks for a path
 let win;
 let watchers = [];
-let autoTimer;
+const autoTimers = new Map(); // one per file: the game can save both addons at the same moment
 let tokenInMemory = null; // when the system cannot encrypt, the token is kept until the app closes
 
 function load() {
@@ -44,40 +46,51 @@ function scan() {
     const found = findFiles([...likelyRoots(), ...settings.roots]);
     files = new Map();
     const accounts = {};
-    return found.map((f) => {
+    const list = [];
+    for (const f of found) {
         const id = crypto.createHash('sha1').update(f.file).digest('hex').slice(0, 12);
+        files.set(id, f);
+        const st = fs.statSync(f.file);
+        let info = null; let error = null; let hash = null; let size = st.size;
+        try {
+            const text = readRecorded(f);
+            if (text === null) continue; // a Companion that has not recorded anything
+            size = Buffer.byteLength(text);
+            info = inspect(text);
+            hash = sha256(text);
+        } catch (e) { error = e.message; }
         accounts[f.install] = accounts[f.install] || {};
         accounts[f.install][f.account] = accounts[f.install][f.account] || `Account ${Object.keys(accounts[f.install]).length + 1}`;
-        files.set(id, f.file);
-        const st = fs.statSync(f.file);
-        let info = null; let error = null; let hash = null;
-        try {
-            const text = readCollector(f.file);
-            info = inspect(text);
-            hash = crypto.createHash('sha256').update(text).digest('hex');
-        } catch (e) { error = e.message; }
         // The account folder's own name stays on this computer: it identifies the Battle.net account.
-        return { id, install: f.install, account: accounts[f.install][f.account], size: st.size, modified: st.mtime.toISOString(), info, error,
-            uploadedAt: hash && settings.uploaded[id]?.hash === hash ? settings.uploaded[id].at : null, changed: !!hash && settings.uploaded[id]?.hash !== hash };
-    });
+        list.push({ id, install: f.install, account: accounts[f.install][f.account], addon: f.addon, size, modified: st.mtime.toISOString(), info, error,
+            uploadedAt: hash && settings.uploaded[id]?.hash === hash ? settings.uploaded[id].at : null, changed: !!hash && settings.uploaded[id]?.hash !== hash });
+    }
+    return list;
 }
 
-function readCollector(file) {
-    const st = fs.statSync(file);
-    if (st.size > MAX_BYTES) throw new Error('The file is larger than the site accepts (10 MB).');
-    return fs.readFileSync(file, 'utf8');
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+/** The text that would be sent: a whole Collector file, or only the recorded table of a Companion file (null if it has none). */
+function readRecorded({ file, addon }) {
+    const companion = addon === 'Companion';
+    const { size } = fs.statSync(file);
+    if (size > (companion ? MAX_COMPANION_BYTES : MAX_BYTES)) throw new Error(companion ? 'The file is too large to read.' : 'The file is larger than the site accepts (10 MB).');
+    const text = fs.readFileSync(file, 'utf8');
+    return companion ? extract(text) : text;
 }
 
-async function uploadOne(id) {
-    const file = files.get(id);
-    if (!file) throw new Error('Scan again, that file is no longer listed.');
+/** Sends one file. An automatic send returns null, without a word, when nothing new was recorded. */
+async function uploadOne(id, auto = false) {
+    const f = files.get(id);
+    if (!f) throw new Error('Scan again, that file is no longer listed.');
+    const text = readRecorded(f);
+    const empty = text === null || inspect(text).empty;
+    if (auto && (empty || settings.uploaded[id]?.hash === sha256(text))) return null;
     const token = getToken();
     if (!token) throw new Error('Add your token under Settings first.');
-    const text = readCollector(file);
-    const info = inspect(text);
-    if (info.empty) throw new Error('There is nothing recorded in this file yet. Play with the addon on, then log out.');
+    if (empty) throw new Error('There is nothing recorded in this file yet. Play with the addon on, then log out.');
     const result = await send(siteOrigin(settings.site), token, text);
-    settings.uploaded[id] = { hash: crypto.createHash('sha256').update(text).digest('hex'), at: new Date().toISOString() };
+    settings.uploaded[id] = { hash: sha256(text), at: new Date().toISOString() };
     log(`Sent ${result.observations} observations${result.skipped_builds ? ` (${result.skipped_builds} unsupported builds skipped)` : ''}.`);
     return result;
 }
@@ -86,12 +99,15 @@ function rewatch() {
     watchers.forEach((w) => w.close());
     watchers = [];
     if (!settings.auto) return;
-    for (const [id, file] of files) {
+    for (const [id, { file }] of files) {
         try {
             watchers.push(fs.watch(file, () => {
-                clearTimeout(autoTimer);
+                clearTimeout(autoTimers.get(id));
                 // The game finishes writing a moment after the first change; wait for it to settle.
-                autoTimer = setTimeout(() => uploadOne(id).catch((e) => log(e.message, false)).finally(() => win?.webContents.send('rescan')), 15_000);
+                autoTimers.set(id, setTimeout(() => {
+                    if (!settings.auto) return; // switched off while waiting
+                    uploadOne(id, true).catch((e) => log(e.message, false)).finally(() => win?.webContents.send('rescan'));
+                }, 15_000));
             }));
         } catch { /* a file that vanished is picked up at the next scan */ }
     }
