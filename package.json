@@ -1,0 +1,39 @@
+{
+  "name": "warcraft-hub-uploader",
+  "productName": "Warcraft Hub Uploader",
+  "version": "1.1.0",
+  "description": "Finds the Warcraft Hub Collector file in your WTF folder and uploads it to Warcraft Hub.",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win portable --publish never",
+    "smoke": "node test/smoke.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.warcrafthub.uploader",
+    "productName": "Warcraft Hub Uploader",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false,
+      "artifactName": "WarcraftHubUploader-${version}.exe"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "license": "MIT",
+  "author": "Warcraft Hub",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+<title>Warcraft Hub Uploader</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>Warcraft Hub Uploader</h1>
+    <p>Finds the Collector file in your WTF folder and sends it to Warcraft Hub for review. It reads that one file and nothing else.</p>
+</header>
+
+<main>
+<section>
+    <div class="row"><h2>Collector files</h2><button id="scan" class="ghost">Scan again</button><button id="addFolder" class="ghost">Add folder…</button></div>
+    <p id="roots" class="muted"></p>
+    <div id="files"></div>
+    <p class="muted small">Log out of the game first so it writes the file. Only files with recorded data for Retail or Forever can be sent.</p>
+</section>
+
+<section>
+    <h2>Settings</h2>
+    <label>Site address <input id="site" spellcheck="false"></label>
+    <label>Upload token <input id="token" type="password" spellcheck="false" autocomplete="off" placeholder="whu_… (create one on the site's Collector page)"></label>
+    <label class="check"><input id="auto" type="checkbox"> Send automatically when the game saves a new file</label>
+    <div class="row"><button id="saveSettings">Save</button><button id="test" class="ghost">Test connection</button><span id="settingsMsg" class="muted"></span></div>
+    <p id="encNote" class="muted small"></p>
+</section>
+
+<section>
+    <h2>Recent activity</h2>
+    <ul id="history" class="history"></ul>
+</section>
+</main>
+<footer class="muted small"><span id="version"></span> · What is sent: the text of WarcraftHubCollector.lua, plus your token. Your account folder name is used to find the file and is never sent.</footer>
+<script src="renderer.js"></script>
+</body>
+</html>
